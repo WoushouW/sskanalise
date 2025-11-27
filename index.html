@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSK Analise - Система аналізу сонячних станцій</title>
+    
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☀️</text></svg>">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    
+    <!-- SheetJS for XLSX export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/mobile.css">
+</head>
+<body class="light-theme">
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <button class="mobile-menu-toggle" id="mobileMenuToggle" title="Меню">
+                    <i class="fas fa-bars"></i>
+                </button>
+                
+                <div class="logo">
+                    <i class="fas fa-solar-panel"></i>
+                    <span class="logo-text">SSK Analise</span>
+                </div>
+                
+                <nav class="nav">
+                    <a href="#" class="nav-link active" data-page="dashboard">
+                        <i class="fas fa-th-large"></i> Дашборд
+                    </a>
+                    <a href="#" class="nav-link" data-page="regions">
+                        <i class="fas fa-map-marked-alt"></i> Локації
+                    </a>
+                    <a href="#" class="nav-link" data-page="analytics">
+                        <i class="fas fa-chart-line"></i> Аналітика
+                    </a>
+                    <a href="#" class="nav-link" data-page="stations">
+                        <i class="fas fa-list"></i> Станції
+                    </a>
+                    
+                    <!-- Mobile Date Selector -->
+                    <div class="mobile-date-selector">
+                        <label style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">
+                            <i class="fas fa-calendar-alt"></i> Вибір дати
+                        </label>
+                        <input type="date" id="mobileDateSelector" style="width: 100%; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: 0.5rem; background: var(--bg-tertiary); color: var(--text-primary); font-size: 0.9rem;">
+                        <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                            <button class="btn-primary" id="mobileApplyDateBtn" style="flex: 1; padding: 0.75rem;">
+                                <i class="fas fa-check"></i> Застосувати
+                            </button>
+                            <button class="btn-secondary" id="mobileRefreshBtn" style="padding: 0.75rem;">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                </nav>
+                
+                <div class="header-actions">
+                    <div class="date-selector">
+                        <i class="fas fa-calendar-alt"></i>
+                        <input type="date" id="dateSelector" title="Виберіть дату для перегляду даних">
+                        <button class="btn-icon-small primary" id="applyDateBtn" title="Застосувати дату">
+                            <i class="fas fa-search"></i>
+                        </button>
+                        <button class="btn-icon-small" id="refreshBtn" title="Оновити дані">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="search-box">
+                        <i class="fas fa-search"></i>
+                        <input type="text" placeholder="Пошук станції..." id="searchInput">
+                    </div>
+                    
+                    <button class="btn-icon" id="themeToggle" title="Переключити тему">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Demo Mode Banner -->
+    <div id="demoBanner" style="display: none; background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); color: white; padding: 1rem; text-align: center; font-weight: 500;">
+        <i class="fas fa-info-circle"></i> Демонстраційний режим: Використовуються тестові дані. 
+        <a href="GOOGLE_API_KEY.md" target="_blank" style="color: white; text-decoration: underline; margin-left: 0.5rem;">
+            Як підключити реальні дані з Google Sheets?
+        </a>
+    </div>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <div class="container">
+            <!-- Dashboard Page -->
+            <div id="dashboardPage" class="page active">
+                <!-- KPI Cards -->
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-icon green">
+                            <i class="fas fa-bolt"></i>
+                        </div>
+                        <div class="kpi-content">
+                            <div class="kpi-label">Загальна потужність</div>
+                            <div class="kpi-value" id="totalPower">-</div>
+                            <div class="kpi-unit">МВт</div>
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card">
+                        <div class="kpi-icon blue">
+                            <i class="fas fa-sun"></i>
+                        </div>
+                        <div class="kpi-content">
+                            <div class="kpi-label">Виробництво за дату</div>
+                            <div class="kpi-value" id="todayProduction">-</div>
+                            <div class="kpi-unit">кВт·год</div>
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card">
+                        <div class="kpi-icon orange">
+                            <i class="fas fa-chart-line"></i>
+                        </div>
+                        <div class="kpi-content">
+                            <div class="kpi-label">Середня ефективність</div>
+                            <div class="kpi-value" id="avgEfficiency">-</div>
+                            <div class="kpi-unit">%</div>
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card">
+                        <div class="kpi-icon purple">
+                            <i class="fas fa-broadcast-tower"></i>
+                        </div>
+                        <div class="kpi-content">
+                            <div class="kpi-label">Активні станції</div>
+                            <div class="kpi-value" id="activeStations">-</div>
+                            <div class="kpi-unit">з 16</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Regions Overview -->
+                <div class="section">
+                    <div class="section-header">
+                        <h2><i class="fas fa-map-marked-alt"></i> Огляд по локаціях</h2>
+                        <p style="color: var(--text-secondary); font-size: 0.875rem; margin-top: 0.5rem;">
+                            8 локацій, 18 сонячних електростанцій
+                        </p>
+                    </div>
+                    <div class="regions-grid" id="regionsGrid">
+                        <!-- Regions will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Charts Section -->
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h3><i class="fas fa-chart-bar"></i> Виробництво по регіонах</h3>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="regionProductionChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h3><i class="fas fa-chart-pie"></i> Розподіл потужності</h3>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="powerDistributionChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top Stations -->
+                <div class="section">
+                    <div class="section-header">
+                        <h2><i class="fas fa-trophy"></i> Топ станцій за ефективністю</h2>
+                    </div>
+                    <div class="stations-table" id="topStationsTable">
+                        <!-- Top stations table -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Regions Page -->
+            <div id="regionsPage" class="page">
+                <div class="page-header">
+                    <h1><i class="fas fa-map-marked-alt"></i> Локації та станції</h1>
+                    <p style="color: var(--text-secondary); font-size: 1rem; margin-top: 0.5rem;">
+                        Сонячні електростанції в Кіровоградській області
+                    </p>
+                </div>
+                <div id="regionsDetailContent">
+                    <!-- Regional dashboards -->
+                </div>
+            </div>
+
+            <!-- Analytics Page -->
+            <div id="analyticsPage" class="page">
+                <div class="page-header">
+                    <h1><i class="fas fa-chart-line"></i> Аналітика</h1>
+                </div>
+                
+                <div class="filters-bar">
+                    <div class="filter-group">
+                        <button class="btn-primary" id="selectPeriodBtn">
+                            <i class="fas fa-calendar-alt"></i> <span id="periodLabel">Виберіть період</span>
+                        </button>
+                    </div>
+                    <div class="filter-group">
+                        <label>Регіон:</label>
+                        <select id="regionFilter">
+                            <option value="all">Всі регіони</option>
+                        </select>
+                    </div>
+                    <button class="btn-primary" id="exportBtn">
+                        <i class="fas fa-file-excel"></i> Експорт XLSX
+                    </button>
+                </div>
+
+                <div class="analytics-grid">
+                    <div class="chart-card wide">
+                        <div class="chart-header">
+                            <h3><i class="fas fa-chart-area"></i> Динаміка виробництва</h3>
+                        </div>
+                        <div class="chart-container" style="height: 400px;">
+                            <canvas id="productionTimelineChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h3><i class="fas fa-percentage"></i> Ефективність по станціях</h3>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="efficiencyChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h3><i class="fas fa-chart-bar"></i> Відносна ефективність станцій</h3>
+                            <button class="btn-icon" title="Інформація" onclick="showMetricInfo('relativeEfficiency')">
+                                <i class="fas fa-info-circle"></i>
+                            </button>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="deviationChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stations List Page -->
+            <div id="stationsPage" class="page">
+                <div class="page-header">
+                    <h1><i class="fas fa-list"></i> Всі станції</h1>
+                </div>
+                <div class="stations-grid" id="stationsGrid">
+                    <!-- Stations cards -->
+                </div>
+            </div>
+
+            <!-- Station Detail Modal -->
+            <div id="stationModal" class="modal">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 id="modalStationName"></h2>
+                        <button class="modal-close" onclick="closeStationModal()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="modal-body" id="modalStationContent">
+                        <!-- Station details -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Period Selection Modal -->
+    <div id="periodModal" class="modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2>Вибір періоду</h2>
+                <button class="modal-close" onclick="closePeriodModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div style="display: grid; gap: 1.5rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Початкова дата:</label>
+                        <input type="date" id="modalStartDate" style="width: 100%; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: 0.5rem; background: var(--bg-secondary); color: var(--text-primary);" />
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Кінцева дата:</label>
+                        <input type="date" id="modalEndDate" style="width: 100%; padding: 0.75rem; border: 1px solid var(--border-color); border-radius: 0.5rem; background: var(--bg-secondary); color: var(--text-primary);" />
+                    </div>
+                    <button class="btn-primary" onclick="applyPeriod()" style="width: 100%; padding: 1rem;">
+                        <i class="fas fa-check"></i> Застосувати період
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="loading-spinner">
+            <i class="fas fa-sun fa-spin"></i>
+            <p>Завантаження даних...</p>
+        </div>
+    </div>
+
+    <!-- Error Toast -->
+    <div id="errorToast" class="toast toast-error">
+        <i class="fas fa-exclamation-circle"></i>
+        <span id="errorMessage"></span>
+    </div>
+
+    <!-- Success Toast -->
+    <div id="successToast" class="toast toast-success">
+        <i class="fas fa-check-circle"></i>
+        <span id="successMessage"></span>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/config.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
